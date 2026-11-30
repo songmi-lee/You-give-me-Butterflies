@@ -6,7 +6,7 @@
 //   H : 디버그 표시     N : 이 기기만 하루 뒤로 (주소 뒤 ?day=1 도 같음)     U : 손 올리기 대신 (날려 보내기)
 // 주소 뒤 ?reset : 이 기기의 사용자 정보를 지우고 처음부터
 
-const VERSION = "v5"; // 고칠 때마다 숫자를 올리고, index.html의 ?v= 숫자도 같이 올리기
+const VERSION = "v6"; // 고칠 때마다 숫자를 올리고, index.html의 ?v= 숫자도 같이 올리기
 
 function IS_MOBILE() { return /Android|iPhone|iPad/i.test(navigator.userAgent); }
 
@@ -18,6 +18,7 @@ const CFG = {
   SMOOTH: 0.45,         // 손 관절 떨림 줄이기 (0~1, 작을수록 부드럽지만 느리게 따라옴)
   LOST_GRACE: 500,      // 손을 잠깐 놓쳐도 이 시간(ms)은 기다림
   CRAWL_TIME: 4200,     // 애벌레가 손가락을 타고 꾸물꾸물 내려오는 시간
+  CATER_SIDE: 0.3,      // 애벌레가 검지의 어느 쪽을 탈지 (0 = 손가락 한가운데, 1 = 엄지 쪽 가장자리)
   COCOON_MIN: 3000,     // 이보다 짧게 쥐면 애벌레로 돌아감
   COCOON_FULL: 8000,    // 고치 다 자라는 시간 (채도 최대)
   LIFT_DIST: 0.12,      // 손바닥이 화면 높이의 이 비율만큼
@@ -377,7 +378,7 @@ function updateSend(hand, W, H) {
       break;
     case "CATER":
       if (!hand) { setSend("WAIT"); break; }
-      drawCaterpillar(hand.keypoints[8], palmCenter(hand), cl(t / CFG.CRAWL_TIME, 0, 1), k);
+      drawCaterpillar(rawKP && hands.length ? { keypoints: rawKP } : hand, cl(t / CFG.CRAWL_TIME, 0, 1), k, t);
       if (t > CFG.CRAWL_TIME && gesture === "fist") setSend("COCOON");
       guide(t > CFG.CRAWL_TIME ? "손을 감싸 쥐어 애벌레를 품어주세요" : "애벌레가 손가락을 타고 내려오고 있어요");
       break;
@@ -551,30 +552,54 @@ function drawFlower(x, gy, f, s, glow, c = ctx) {
   c.restore();
 }
 
-// 애벌레: 검지 끝에서 손바닥 안쪽으로 꾸물꾸물 (자벌레처럼: 머리가 나가면 꼬리가 따라옴)
-function drawCaterpillar(tipPt, palm, p, k) {
-  const STEPS = 6, u = p * STEPS, step = Math.min(Math.floor(u), STEPS - 1), fr = p >= 1 ? 1 : u - step;
-  const headMove = cl(fr / 0.55, 0, 1), tailMove = cl((fr - 0.45) / 0.55, 0, 1);
-  const sm = (x) => x * x * (3 - 2 * x);
-  const headP = (step + sm(headMove)) / STEPS, tailP = (step + sm(tailMove)) / STEPS;
-  const at = (q) => ({ x: lp(tipPt.x, palm.x, q), y: lp(tipPt.y - 14 * k, palm.y, q) });
-  const ang = Math.atan2(palm.y - tipPt.y, palm.x - tipPt.x);
-  const len = Math.hypot(palm.x - tipPt.x, palm.y - tipPt.y) || 1;
-  const segLen = 10.5 * k, N = 6;
-  const hd = at(headP);
-  // 머리와 꼬리 사이가 벌어지면 몸이 늘어나고, 꼬리가 따라오면 가운데가 볼록 솟음
-  const stretch = (headP - tailP) * len;
-  const hump = Math.sin(Math.PI * cl(tailMove, 0, 1)) * (fr > 0.45 ? 1 : 0) * 7 * k;
-  for (let i = N - 1; i >= 0; i--) {
-    const back = i * (segLen + stretch / (N - 1) * 0.4);
-    const mid = Math.sin((i / (N - 1)) * Math.PI) * hump;
-    const x = hd.x - Math.cos(ang) * back + Math.sin(ang) * mid;
-    const y = hd.y - Math.sin(ang) * back - Math.cos(ang) * mid;
-    ctx.fillStyle = hsl(95, 48, i === 0 ? 63 : 55 - (i % 2) * 4);
-    ctx.beginPath(); ctx.arc(x, y, (i === 0 ? 9 : 7.8) * k, 0, 7); ctx.fill();
+// 애벌레: 검지 끝(8) → 마디(7) → 마디(6) → 뿌리(5) → 손바닥 안쪽, 관절을 따라 손가락에 붙어서 꾸물꾸물
+// (자벌레처럼: 머리가 나가면 꼬리가 따라오면서 몸 가운데가 볼록 솟음)
+function caterPath(hand) {
+  const kp = hand.keypoints, pc = palmCenter(hand);
+  const pts = [kp[8], kp[7], kp[6], kp[5], { x: lp(kp[5].x, pc.x, 0.6), y: lp(kp[5].y, pc.y, 0.6) }];
+  // 엄지 쪽으로 살짝 붙이기
+  const fw = Math.hypot(kp[6].x - kp[5].x, kp[6].y - kp[5].y) * 0.5 * CFG.CATER_SIDE;
+  return pts.map((p, i) => {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+    let nx = -(b.y - a.y), ny = b.x - a.x; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+    if ((kp[4].x - p.x) * nx + (kp[4].y - p.y) * ny < 0) { nx = -nx; ny = -ny; } // 엄지가 있는 쪽
+    return { x: p.x + nx * fw, y: p.y + ny * fw };
+  });
+}
+function pointAt(pts, d) { // 경로 위에서 거리 d만큼 간 지점과 그 방향
+  d = Math.max(0, d);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1], L = Math.hypot(b.x - a.x, b.y - a.y);
+    if (d <= L || i === pts.length - 2) { const q = L ? Math.min(1, d / L) : 0; return { x: lp(a.x, b.x, q), y: lp(a.y, b.y, q), ang: Math.atan2(b.y - a.y, b.x - a.x) }; }
+    d -= L;
   }
+}
+function drawCaterpillar(hand, p, k, tms) {
+  const pts = caterPath(hand);
+  let total = 0; for (let i = 0; i < pts.length - 1; i++) total += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+  const segLen = 10 * k, N = 6, body = segLen * (N - 1);
+  const travel = Math.max(0, total - body * 0.3);
+  const STEPS = 6, u = p * STEPS, step = Math.min(Math.floor(u), STEPS - 1), fr = p >= 1 ? 1 : u - step;
+  const sm = (x) => x * x * (3 - 2 * x);
+  const headMove = cl(fr / 0.55, 0, 1), tailMove = cl((fr - 0.45) / 0.55, 0, 1);
+  const headD = body * 0.3 + travel * (step + sm(headMove)) / STEPS;
+  const tailD = body * 0.3 + travel * (step + sm(tailMove)) / STEPS;
+  const extra = headD - tailD; // 머리가 나간 만큼 몸이 늘어남
+  const hump = (fr > 0.45 ? Math.sin(Math.PI * tailMove) : 0) * 7 * k;
+  const appear = cl(tms / 400, 0, 1); // 손끝에서 스르륵 나타남
+  ctx.save(); ctx.globalAlpha = appear;
+  for (let i = N - 1; i >= 0; i--) {
+    const q = pointAt(pts, headD - i * (segLen + extra / (N - 1) * 0.5));
+    const mid = Math.sin((i / (N - 1)) * Math.PI) * hump;
+    ctx.fillStyle = hsl(95, 48, i === 0 ? 63 : 55 - (i % 2) * 4);
+    ctx.beginPath(); ctx.arc(q.x + Math.sin(q.ang) * mid, q.y - Math.cos(q.ang) * mid, (i === 0 ? 8.5 : 7.4) * k, 0, 7); ctx.fill();
+  }
+  const h = pointAt(pts, headD);
   ctx.fillStyle = "#14231e";
-  ctx.beginPath(); ctx.arc(hd.x - 3 * k, hd.y + 2 * k, 1.8 * k, 0, 7); ctx.arc(hd.x + 3 * k, hd.y + 2 * k, 1.8 * k, 0, 7); ctx.fill();
+  const ex = Math.cos(h.ang + Math.PI / 2) * 3 * k, ey = Math.sin(h.ang + Math.PI / 2) * 3 * k;
+  ctx.beginPath(); ctx.arc(h.x + ex + Math.cos(h.ang) * 2 * k, h.y + ey + Math.sin(h.ang) * 2 * k, 1.8 * k, 0, 7);
+  ctx.arc(h.x - ex + Math.cos(h.ang) * 2 * k, h.y - ey + Math.sin(h.ang) * 2 * k, 1.8 * k, 0, 7); ctx.fill();
+  ctx.restore();
 }
 
 // 고치 빛 (radial gradient)
