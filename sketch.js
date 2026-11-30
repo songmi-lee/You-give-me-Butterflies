@@ -6,7 +6,7 @@
 //   H : 디버그 표시     N : 이 기기만 하루 뒤로 (주소 뒤 ?day=1 도 같음)     U : 손 올리기 대신 (날려 보내기)
 // 주소 뒤 ?reset : 이 기기의 사용자 정보를 지우고 처음부터
 
-const VERSION = "v26"; // 고칠 때마다 숫자를 올리고, index.html의 ?v= 숫자도 같이 올리기
+const VERSION = "v28"; // 고칠 때마다 숫자를 올리고, index.html의 ?v= 숫자도 같이 올리기
 
 function IS_MOBILE() { return /Android|iPhone|iPad/i.test(navigator.userAgent); }
 
@@ -69,7 +69,7 @@ async function setup() {
   initFirebase();
   if (new URLSearchParams(location.search).has("reset")) { try { localStorage.removeItem("ygmb_me"); } catch (e) {} }
   me = loadMe();
-  if (me && me.d) enterGarden(); else showMake();
+  startGate(); // 오프닝(울타리) 화면 → 누르면 열리고 꽃밭(처음이면 나비 만들기)으로
   handPose = await ml5.handPose({ flipped: true, maxHands: 1 });
   if (video) handPose.detectStart(video, gotHands);
 }
@@ -139,6 +139,97 @@ function setButtons() {
   document.getElementById("mail").style.display = g ? "flex" : "none";
   document.getElementById("back").style.display = mode === "send" || mode === "recv" ? "block" : "none";
   if (!g) document.getElementById("allb").style.display = "none";
+}
+
+// ───────── 오프닝: 꽃밭 울타리 ─────────
+// 매번 앱을 열 때 보임. 누르면 가운데 문이 1초 안에 열리면서 뒤에 있던 꽃밭이 드러남 (열리는 중에 또 누르면 바로 넘어감)
+// 받을 나비가 있으면 그 사람들의 나비가 울타리 위에 앉아 있음
+let gate = null, gateFont = 0; // gateFont: 제목 글꼴을 다 받은 시각 (받기 전엔 제목을 그리지 않음 → 다른 글꼴이 잠깐 보이지 않게)
+const GATE_OPEN = 1000;
+function startGate() {
+  mode = "gate"; gate = { t0: 0 }; setButtons();
+  const ready = () => { if (!gateFont) gateFont = millis() || 1; };
+  if (document.fonts) Promise.all([document.fonts.load("500 60px 'Cormorant Garamond'", "You give me"), document.fonts.load("italic 500 60px 'Cormorant Garamond'", "Butterflies")]).then(ready, ready);
+  else ready();
+  setTimeout(ready, 2500); // 글꼴이 너무 늦으면 그냥 그림
+}
+function openGate() { if (!gate) return; if (!gate.t0) gate.t0 = millis(); else gate.t0 = millis() - GATE_OPEN; }
+function finishGate() { gate = null; if (me && me.d) enterGarden(); else showMake(); }
+function drawGate(W, H) {
+  // 뒤: 내 꽃밭 (처음 온 사람은 하늘과 땅만)
+  if (me && me.d) drawGarden(W, H);
+  else {
+    const sky = skyNow(), gy = H * 0.67, sg = ctx.createLinearGradient(0, 0, 0, gy + 20);
+    sg.addColorStop(0, sky.top); sg.addColorStop(1, sky.bottom); ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H);
+    sky.ground.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(0, gy + H * 0.08 * i, W, H); });
+  }
+  document.getElementById("allb").style.display = "none";
+  const t = gate.t0 ? cl((millis() - gate.t0) / GATE_OPEN, 0, 1) : 0;
+  if (t >= 1) { finishGate(); return; }
+  const door = ease(cl(t / 0.7, 0, 1)), fade = 1 - cl((t - 0.35) / 0.65, 0, 1);
+  const sky = skyNow(), k = Math.min(W, H) / 420, T = millis() * 0.001;
+  ctx.save(); ctx.globalAlpha = fade;
+  // 하늘 막 (뒤 꽃밭이 비치지 않게)
+  const vg = ctx.createLinearGradient(0, 0, 0, H);
+  vg.addColorStop(0, sky.top); vg.addColorStop(0.7, sky.bottom); vg.addColorStop(1, sky.ground[0]);
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  if (sky.night > 0.02) { ctx.fillStyle = `rgba(255,255,255,${0.5 * sky.night})`; for (let i = 0; i < 70; i++) ctx.fillRect((i * 97) % W, (i * 53) % (H * 0.55), 1.6, 1.6); }
+  // 울타리 위치
+  const fy = H * 0.63, fb = H * 0.86, ph = fb - fy;
+  const pw = cl(W / 30, 12, 26), step = pw * 1.55, gw = Math.min(W * 0.34, 240 * k + 40), gx0 = W / 2 - gw / 2, gx1 = W / 2 + gw / 2;
+  const wood = "#f1e6d0", woodS = "#c7b28c";
+  // 땅
+  ctx.fillStyle = sky.ground[1]; ctx.beginPath(); ctx.moveTo(0, fb - 6); for (let x = 0; x <= W + 20; x += 20) ctx.lineTo(x, fb - 6 + Math.sin(x * 0.02) * 4); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
+  const picket = (x, top, w) => { // 끝이 둥근 울타리 판자
+    ctx.beginPath(); ctx.moveTo(x, fb); ctx.lineTo(x, top + w * 0.5); ctx.arc(x + w / 2, top + w * 0.5, w / 2, Math.PI, 0); ctx.lineTo(x + w, fb); ctx.closePath();
+    ctx.fillStyle = wood; ctx.fill(); ctx.strokeStyle = woodS; ctx.lineWidth = 1.5; ctx.stroke();
+  };
+  const rail = (x0, x1, y) => { ctx.fillStyle = wood; ctx.strokeStyle = woodS; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.rect(x0, y, x1 - x0, pw * 0.55); ctx.fill(); ctx.stroke(); };
+  // 양옆 울타리
+  for (const [a, b] of [[-pw, gx0 - pw * 0.8], [gx1 + pw * 0.8, W + pw]]) {
+    rail(a, b, fy + ph * 0.28); rail(a, b, fy + ph * 0.7);
+    for (let x = a; x < b - pw * 0.2; x += step) picket(x, fy + Math.sin(x * 0.05) * 2, pw);
+  }
+  // 문 기둥
+  for (const x of [gx0 - pw * 1.1, gx1 + pw * 0.1]) {
+    ctx.fillStyle = wood; ctx.strokeStyle = woodS; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.rect(x, fy - pw * 0.6, pw, fb - fy + pw * 0.6); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x + pw / 2, fy - pw * 0.95, pw * 0.42, 0, 7); ctx.fill(); ctx.stroke();
+  }
+  // 문 두 짝: 바깥쪽 경첩을 축으로 안쪽(사용자 쪽)으로 열림 → 가로로 좁아짐
+  const dw = gw / 2;
+  for (const side of [-1, 1]) {
+    ctx.save();
+    const hx = side < 0 ? gx0 : gx1; ctx.translate(hx, 0); ctx.scale(-side * (1 - door * 0.9), 1);
+    const n = Math.max(3, Math.round(dw / step));
+    const top = (u) => fy - ph * 0.12 * Math.sin((u * 0.5 + 0.5) * Math.PI) ; // 가운데로 갈수록 살짝 높아지는 아치
+    for (let i = 0; i < n; i++) { const u = (i + 0.5) / n; picket(dw * u - pw / 2, top(u) - ph * 0.04, pw); }
+    rail(0, dw, fy + ph * 0.28); rail(0, dw, fy + ph * 0.7);
+    ctx.restore();
+  }
+  // 받을 나비가 있으면 울타리 위에 앉아 있음 (최대 5명)
+  if (me && me.d && loaded.b) {
+    const groups = pendingGroups().slice(0, 5), sz = 26 * k + 6;
+    const spots = [gx0 - pw * 0.6, gx1 + pw * 0.6, gx0 - step * 4, gx1 + step * 4.5, gx0 - step * 8];
+    groups.forEach((g, i) => {
+      const x = spots[i], sat = Math.max(...g.list.map((b) => b.sat || 85)), lift = door * sz * 2.5;
+      drawSide(x, fy - pw * (i < 2 ? 1.4 : 0.2) - sz * 0.25 - lift, sz, designOf(g.from), sat, 0, i % 2 ? 1 : -1, 1, -0.28, ctx, restV(i * 1.7, T));
+    });
+  }
+  // 제목
+  const big = Math.min(W * 0.12, 84 * Math.max(1, k * 0.8)), ty = H * 0.23;
+  const titleA = gateFont ? cl((millis() - gateFont) / 400, 0, 1) : 0; // 글꼴이 준비되면 살짝 나타남
+  ctx.globalAlpha = fade * titleA;
+  ctx.textAlign = "center"; ctx.fillStyle = "#fffaf2"; ctx.shadowColor = "rgba(0,0,0,.25)"; ctx.shadowBlur = 12;
+  ctx.font = `500 ${Math.round(big * 0.55)}px 'Cormorant Garamond', Georgia, serif`; ctx.fillText("You give me", W / 2, ty);
+  ctx.font = `italic 500 ${Math.round(big)}px 'Cormorant Garamond', Georgia, serif`; ctx.fillText("Butterflies", W / 2, ty + big * 0.95);
+  ctx.shadowBlur = 0;
+  const waiting = me && me.d && loaded.b ? pendingGroups().reduce((a, g) => a + g.list.length, 0) : 0;
+  const sub = waiting ? `나비 ${waiting}마리가 기다리고 있어요 · 눌러서 들어가기` : "눌러서 들어가기";
+  needFont(sub);
+  ctx.globalAlpha = fade * (0.55 + 0.35 * Math.sin(T * 2));
+  ctx.font = "15px 'Gowun Dodum','Noto Sans KR',sans-serif"; ctx.fillText(sub, W / 2, ty + big * 1.5);
+  ctx.restore();
 }
 
 // ───────── 나비 만들기: 후보 4마리 중 고르기 + "조금 고치기" + 반 친구와 겹치지 않게 ─────────
@@ -245,7 +336,7 @@ function bindUI() {
   $("allb").onclick = () => startRecv("*");
 
   const onUI = (e) => e.target.closest && e.target.closest("button, input, .overlay");
-  document.addEventListener("pointerdown", (e) => { if (onUI(e) || mode !== "garden") return; drag = { x0: e.clientX, s0: scrollX, moved: false }; });
+  document.addEventListener("pointerdown", (e) => { if (mode === "gate") { openGate(); return; } if (onUI(e) || mode !== "garden") return; drag = { x0: e.clientX, s0: scrollX, moved: false }; });
   document.addEventListener("pointermove", (e) => {
     if (mode !== "garden") return;
     if (drag) {
@@ -258,6 +349,7 @@ function bindUI() {
   window.addEventListener("wheel", (e) => { if (mode === "garden") { scrollX += e.deltaX || e.deltaY; tip = null; } }, { passive: true });
   window.addEventListener("keydown", (e) => {
     if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+    if (mode === "gate" && (e.key === "Enter" || e.key === " ")) { openGate(); return; }
     if (e.key === "h" || e.key === "H") debug = !debug;
     if (e.key === "n" || e.key === "N") { dayOffset++; toast("이 기기 날짜: " + dayLabel()); }
     if ((e.key === "u" || e.key === "U") && send && send.phase === "BUTTERFLY") flyAway();
@@ -277,6 +369,7 @@ function hover(x, y) { const f = hitFlowers.slice().reverse().find((o) => Math.h
 function draw() {
   const W = width, H = height;
   ctx.fillStyle = "#0f1c18"; ctx.fillRect(0, 0, W, H);
+  if (mode === "gate") { drawGate(W, H); ctx.fillStyle = "rgba(255,255,255,.3)"; ctx.font = "11px monospace"; ctx.textAlign = "left"; ctx.fillText(VERSION, 8, H - 8); return; }
   if (mode === "make") { drawMakePreview(); return; }
   if (!me) return;
 
