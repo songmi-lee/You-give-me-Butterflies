@@ -6,6 +6,8 @@
 //   H : 디버그 표시 (손가락 비율, 마이크 볼륨, 날짜)
 //   N : 이 기기만 하루 뒤로 (주소 뒤에 ?day=1 을 붙여도 같음)
 
+const VERSION = "v3"; // 고칠 때마다 숫자를 올리고, index.html의 ?v= 숫자도 같이 올리기
+
 function IS_MOBILE() { return /Android|iPhone|iPad/i.test(navigator.userAgent); }
 
 // ───────── 설정값 (직접 손대보며 조정) ─────────
@@ -325,6 +327,10 @@ function drawGarden(W, H) {
   ctx.beginPath(); ctx.moveTo(0, gy);
   for (let x = 0; x <= W + 20; x += 20) ctx.lineTo(Math.min(x, W), gy + Math.sin(Math.min(x, W) * 0.02) * 6);
   ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
+
+  // 버전 표시 (새 파일이 열렸는지 확인용)
+  ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.font = "11px monospace"; ctx.textAlign = "left";
+  ctx.fillText(VERSION, 10, H - 10);
 
   if (!me) return;
 
