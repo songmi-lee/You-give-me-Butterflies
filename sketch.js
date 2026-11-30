@@ -6,7 +6,7 @@
 //   H : 디버그 표시     N : 이 기기만 하루 뒤로 (주소 뒤 ?day=1 도 같음)     U : 손 올리기 대신 (날려 보내기)
 // 주소 뒤 ?reset : 이 기기의 사용자 정보를 지우고 처음부터
 
-const VERSION = "v4"; // 고칠 때마다 숫자를 올리고, index.html의 ?v= 숫자도 같이 올리기
+const VERSION = "v5"; // 고칠 때마다 숫자를 올리고, index.html의 ?v= 숫자도 같이 올리기
 
 function IS_MOBILE() { return /Android|iPhone|iPad/i.test(navigator.userAgent); }
 
@@ -17,7 +17,7 @@ const CFG = {
   STABLE_FRAMES: IS_MOBILE() ? 3 : 5,
   SMOOTH: 0.45,         // 손 관절 떨림 줄이기 (0~1, 작을수록 부드럽지만 느리게 따라옴)
   LOST_GRACE: 500,      // 손을 잠깐 놓쳐도 이 시간(ms)은 기다림
-  CRAWL_TIME: 1800,     // 애벌레가 손가락을 타고 내려오는 시간
+  CRAWL_TIME: 4200,     // 애벌레가 손가락을 타고 꾸물꾸물 내려오는 시간
   COCOON_MIN: 3000,     // 이보다 짧게 쥐면 애벌레로 돌아감
   COCOON_FULL: 8000,    // 고치 다 자라는 시간 (채도 최대)
   LIFT_DIST: 0.12,      // 손바닥이 화면 높이의 이 비율만큼
@@ -34,7 +34,7 @@ const DOW = ["일", "월", "화", "수", "목", "금", "토"];
 
 // ───────── 전역 ─────────
 let video = null, handPose = null, ctx;
-let hands = [], smoothKP = null, lastSeen = 0;
+let hands = [], smoothKP = null, rawKP = null, lastSeen = 0;
 let debug = false;
 let dayOffset = Number(new URLSearchParams(location.search).get("day") || 0);
 
@@ -138,7 +138,7 @@ function setButtons() {
 const draft = { shape: 0, color: 0, ant: 0 };
 function showMake() {
   mode = "make";
-  document.getElementById("nameBox").style.display = me && me.name ? "none" : "block";
+  document.getElementById("nameInput").value = (me && me.name) || ""; // 예전 이름이 있으면 채워두고, 고칠 수 있게
   draft.shape = rnd(SHAPES.length); draft.color = rnd(COLORS.length); draft.ant = rnd(ANTS.length);
   renderMake(); show("make", true); setButtons();
 }
@@ -148,7 +148,7 @@ function renderMake() {
   document.getElementById("cAnt").innerHTML = ANTS.map((n, i) => `<button data-k="ant" data-v="${i}" aria-pressed="${draft.ant === i}">${n}</button>`).join("");
 }
 function finishMake() {
-  const name = me && me.name ? me.name : document.getElementById("nameInput").value.trim();
+  const name = document.getElementById("nameInput").value.trim();
   if (!name) { toast("이름을 써주세요"); return; }
   me = { id: (me && me.id) || "u" + Date.now().toString(36) + rnd(1e4), name, d: { ...draft }, joined: (me && me.joined) || Date.now() };
   saveMe();
@@ -259,6 +259,7 @@ function updateHand(W, H) {
   if (!video) return null;
   if (hands.length) {
     const raw = toScreen(hands[0]).keypoints;
+    rawKP = raw;
     if (!smoothKP) smoothKP = raw.map((p) => ({ ...p }));
     else smoothKP.forEach((p, i) => { p.x += (raw[i].x - p.x) * CFG.SMOOTH; p.y += (raw[i].y - p.y) * CFG.SMOOTH; });
     lastSeen = millis();
@@ -361,11 +362,12 @@ function drawTip(h, W) {
 
 // ───────── 보내기 ─────────
 function setSend(ph) { send.phase = ph; send.t0 = millis(); }
-function flyAway() { send.flyFrom = send.palm || { x: width / 2, y: height / 2 }; setSend("FLYING"); }
+function flyAway() { send.flyFrom = send.rawPalm || send.palm || { x: width / 2, y: height / 2 }; setSend("FLYING"); }
 
 function updateSend(hand, W, H) {
   const s = send, t = millis() - s.t0, k = Math.min(W, H) / 380, d = me.d;
-  if (hand) s.palm = palmCenter(hand);
+  // 나비는 떨림 줄이기를 거치지 않은 실제 손바닥 위치에 붙임 (손을 빨리 움직여도 손바닥에 붙어 있게)
+  if (hand) { s.palm = palmCenter(hand); s.rawPalm = rawKP ? palmCenter({ keypoints: rawKP }) : s.palm; }
   pill(`${nameOf(s.to)}에게${s.msg ? " · “" + s.msg + "”" : ""}`, W);
 
   switch (s.phase) {
@@ -390,7 +392,7 @@ function updateSend(hand, W, H) {
       break;
     }
     case "BUTTERFLY": {
-      const g = ease(cl(t / 700, 0, 1)), p = s.palm || { x: W / 2, y: H / 2 };
+      const g = ease(cl(t / 700, 0, 1)), p = s.rawPalm || s.palm || { x: W / 2, y: H / 2 };
       drawButterfly(p.x, p.y - 24 * k, 44 * k * (0.6 + 0.4 * g), d, s.sat, rest(0, millis() * 0.001), g);
       // 손을 위로 빠르게 올리면 날려 보내기
       if (t > 600 && hand && gesture === "open" && palmHist.length > 2) {
@@ -401,11 +403,14 @@ function updateSend(hand, W, H) {
       break;
     }
     case "FLYING": {
-      const f = cl(t / 2600, 0, 1), p = s.flyFrom;
+      const f = cl(t / 2600, 0, 1);
       const open = cl(f / 0.25, 0, 1);
+      // 날개를 펴는 동안은 손바닥에 붙어서 같이 움직이고, 다 편 순간의 손바닥에서 떠오름
+      if (open < 1 && hand && s.rawPalm) s.flyFrom = s.rawPalm;
+      const p = s.flyFrom;
       const fl = open < 1 ? lp(0.26, 0.95, ease(open)) : 0.3 + 0.7 * Math.abs(Math.sin((t - 650) * 0.012));
       const up = Math.max(0, (f - 0.25) / 0.75);
-      drawButterfly(p.x + Math.sin(f * 9) * 22 * up, lp(p.y - 24 * k, -90, up ** 1.6), 44 * k, d, s.sat, fl, 1, Math.sin(f * 9) * 0.25 * up);
+      drawButterfly(p.x + Math.sin(f * 9) * 22 * up, lp(p.y - 24 * k, -90, 1 - (1 - up) ** 2), 44 * k, d, s.sat, fl, 1, Math.sin(f * 9) * 0.25 * up);
       if (f >= 1) {
         setSend("SENDING");
         writeSend().then(() => { toast(`나비가 ${nameOf(s.to)}에게 날아갔어요`); enterGarden(); })
@@ -526,9 +531,9 @@ function drawFlower(x, gy, f, s, glow, c = ctx) {
   const top = { x, y: gy - stemFor(n) * s };
   c.save();
   if (glow) {
-    const p = 0.5 + 0.5 * Math.sin(millis() * 0.0035), R = (52 + p * 12) * s;
+    const p = 0.5 + 0.5 * Math.sin(millis() * 0.0012), R = (52 + p * 8) * s; // 무드등처럼 천천히
     const g = c.createRadialGradient(top.x, top.y, 0, top.x, top.y, Math.max(R, 1));
-    g.addColorStop(0, hsl(h, 90, 80, 0.55 + p * 0.2)); g.addColorStop(0.35, hsl(h, 85, 70, 0.22 + p * 0.1)); g.addColorStop(1, hsl(h, 80, 60, 0));
+    g.addColorStop(0, hsl(h, 90, 80, 0.5 + p * 0.15)); g.addColorStop(0.35, hsl(h, 85, 70, 0.2 + p * 0.08)); g.addColorStop(1, hsl(h, 80, 60, 0));
     c.save(); c.globalCompositeOperation = "lighter"; c.fillStyle = g; c.beginPath(); c.arc(top.x, top.y, R, 0, 7); c.fill(); c.restore();
   }
   c.strokeStyle = hsl(130, 30, 42); c.lineWidth = 2.5 * s;
@@ -546,17 +551,27 @@ function drawFlower(x, gy, f, s, glow, c = ctx) {
   c.restore();
 }
 
-// 애벌레: 검지 끝에서 손가락을 타고 손바닥으로 내려옴
+// 애벌레: 검지 끝에서 손바닥 안쪽으로 꾸물꾸물 (자벌레처럼: 머리가 나가면 꼬리가 따라옴)
 function drawCaterpillar(tipPt, palm, p, k) {
-  const pe = ease(p);
-  const hd = { x: lp(tipPt.x, palm.x, pe), y: lp(tipPt.y - 14 * k, palm.y, pe) };
+  const STEPS = 6, u = p * STEPS, step = Math.min(Math.floor(u), STEPS - 1), fr = p >= 1 ? 1 : u - step;
+  const headMove = cl(fr / 0.55, 0, 1), tailMove = cl((fr - 0.45) / 0.55, 0, 1);
+  const sm = (x) => x * x * (3 - 2 * x);
+  const headP = (step + sm(headMove)) / STEPS, tailP = (step + sm(tailMove)) / STEPS;
+  const at = (q) => ({ x: lp(tipPt.x, palm.x, q), y: lp(tipPt.y - 14 * k, palm.y, q) });
   const ang = Math.atan2(palm.y - tipPt.y, palm.x - tipPt.x);
-  const inch = Math.max(0, Math.sin(millis() * 0.006)) * 3 * k;
-  for (let i = 5; i >= 0; i--) {
-    const back = (11 * k - (i % 2 ? inch * 0.5 : 0)) * i;
-    const lift = i > 0 && i < 5 ? -Math.sin(millis() * 0.006 - i * 0.7) * 2 * k : 0;
+  const len = Math.hypot(palm.x - tipPt.x, palm.y - tipPt.y) || 1;
+  const segLen = 10.5 * k, N = 6;
+  const hd = at(headP);
+  // 머리와 꼬리 사이가 벌어지면 몸이 늘어나고, 꼬리가 따라오면 가운데가 볼록 솟음
+  const stretch = (headP - tailP) * len;
+  const hump = Math.sin(Math.PI * cl(tailMove, 0, 1)) * (fr > 0.45 ? 1 : 0) * 7 * k;
+  for (let i = N - 1; i >= 0; i--) {
+    const back = i * (segLen + stretch / (N - 1) * 0.4);
+    const mid = Math.sin((i / (N - 1)) * Math.PI) * hump;
+    const x = hd.x - Math.cos(ang) * back + Math.sin(ang) * mid;
+    const y = hd.y - Math.sin(ang) * back - Math.cos(ang) * mid;
     ctx.fillStyle = hsl(95, 48, i === 0 ? 63 : 55 - (i % 2) * 4);
-    ctx.beginPath(); ctx.arc(hd.x - Math.cos(ang) * back + Math.sin(ang) * lift, hd.y - Math.sin(ang) * back - Math.cos(ang) * lift, (i === 0 ? 9 : 7.8) * k, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, (i === 0 ? 9 : 7.8) * k, 0, 7); ctx.fill();
   }
   ctx.fillStyle = "#14231e";
   ctx.beginPath(); ctx.arc(hd.x - 3 * k, hd.y + 2 * k, 1.8 * k, 0, 7); ctx.arc(hd.x + 3 * k, hd.y + 2 * k, 1.8 * k, 0, 7); ctx.fill();
@@ -564,7 +579,7 @@ function drawCaterpillar(tipPt, palm, p, k) {
 
 // 고치 빛 (radial gradient)
 function drawGlow(c0, t, hue, k, sinceFull) {
-  const pulse = 1 + Math.sin(millis() * (0.0025 + t * 0.005)) * 0.12 * (0.3 + t);
+  const pulse = 1 + Math.sin(millis() * (0.0011 + t * 0.0005)) * 0.07 * (0.4 + t); // 무드등처럼 천천히 (약 5초 주기)
   const R = lp(50, 170, t) * pulse * k, sat = lp(0, 80, t);
   const g = ctx.createRadialGradient(c0.x, c0.y, 0, c0.x, c0.y, R);
   g.addColorStop(0, hsl(hue, sat, 92, 0.35 + t * 0.45)); g.addColorStop(0.3, hsl(hue, sat, 75, 0.16 + t * 0.22)); g.addColorStop(1, hsl(hue, sat, 60, 0));
