@@ -1,18 +1,114 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
-<html>
-<head>
-  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-  <meta http-equiv="Content-Style-Type" content="text/css">
-  <title></title>
-  <meta name="Generator" content="Cocoa HTML Writer">
-  <meta name="CocoaVersion" content="2575.7">
-  <style type="text/css">
-    body {background-color: #0c1210}
-    p.p1 {margin: 0.0px 0.0px 0.0px 0.0px; font: 12.0px 'Apple SD Gothic Neo'; color: #e3ebe4; -webkit-text-stroke: #e3ebe4; min-height: 15.0px}
-    span.s1 {font-kerning: none}
-  </style>
-</head>
-<body>
-<p class="p1"><span class="s1"></span><br></p>
-</body>
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>You give me Butterflies</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" />
+    <style>
+      /* 오프닝 제목 글꼴 (Cormorant Garamond, SIL Open Font License · fonts/OFL.txt) — 영문 글자만 남겨 크기를 줄임 */
+      @font-face { font-family: "Cormorant Garamond"; src: url("fonts/CormorantGaramond.woff?v=1") format("woff"); font-weight: 300 700; font-style: normal; font-display: block; }
+      @font-face { font-family: "Cormorant Garamond"; src: url("fonts/CormorantGaramond-Italic.woff?v=1") format("woff"); font-weight: 300 700; font-style: italic; font-display: block; }
+      html, body {
+        padding: 0; margin: 0; background: #0f1c18; color: #e8efe9;
+        overflow: hidden; overscroll-behavior: none; touch-action: none;
+        user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+        font-family: "Noto Sans KR", sans-serif;
+      }
+      canvas { display: block; }
+      button, input { font: inherit; font-size: 15px; touch-action: manipulation; }
+      button { cursor: pointer; border-radius: 12px; border: 1px solid #3a5649; background: transparent; color: #e8efe9; min-height: 44px; padding: 0 14px; }
+      button:disabled { opacity: 0.4; cursor: default; }
+      input[type=text] { width: 100%; box-sizing: border-box; font-size: 16px; padding: 11px 14px; border-radius: 12px; border: 1px solid #3a5649; background: #0f1c18; color: #fff; }
+      .overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(8, 16, 13, 0.78); z-index: 10; padding: 16px; overflow: auto; }
+      .overlay.show { display: flex; }
+      .card { width: min(360px, 100%); background: #17271f; border: 1px solid #2c4339; border-radius: 18px; padding: 20px 18px; max-height: 100%; overflow: auto; box-sizing: border-box; }
+      .card h1, .card h2 { font-family: "Gowun Dodum", sans-serif; font-weight: 400; margin: 0 0 4px; }
+      .card h1 { font-size: 24px; } .card h2 { font-size: 21px; }
+      .card p { margin: 0 0 12px; color: #9db0a8; font-size: 13px; }
+      .card h4 { margin: 14px 0 8px; font-size: 13px; color: #9db0a8; font-weight: 500; }
+      .main { background: #f2b5cf; color: #2a1220; border-color: #f2b5cf; font-weight: 500; }
+      /* 나비 만들기 */
+      #make .card { width: min(720px, 100%); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 18px; }
+      #pvBox { position: sticky; top: 0; align-self: start; height: 340px; background: #0f1c18; border-radius: 14px; overflow: hidden; } #pvBox canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chips button[aria-pressed=true] { border-color: #f2b5cf; background: rgba(242, 181, 207, 0.14); }
+      .chips .sw { width: 36px; min-height: 36px; height: 36px; border-radius: 50%; padding: 0; border: 2px solid transparent; }
+      .chips .sw[aria-pressed=true] { border-color: #fff; }
+      .row { display: flex; gap: 8px; margin-top: 16px; } .row button { flex: 1; }
+      #cands { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+      #cands .cand { height: 76px; padding: 0; position: relative; background: #0f1c18; }
+      #cands .cand canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+      #cands .cand[aria-pressed=true] { border: 2px solid #f2b5cf; }
+      @media (max-width: 600px) { #make .card { grid-template-columns: minmax(0, 1fr); } #pvBox { position: relative; height: 220px; } }
+      /* 보낼 친구 */
+      #pickList { display: flex; flex-direction: column; gap: 7px; margin: 10px 0 12px; max-height: 40vh; overflow-y: auto; }
+      #pickList button { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+      #pickList button[aria-pressed=true] { border-color: #f2b5cf; background: rgba(242, 181, 207, 0.12); }
+      #pickList small { color: #9db0a8; font-size: 12px; }
+      #msgTg, #msgInput { font-family: "Gowun Dodum", "Noto Sans KR", sans-serif; } /* 날개에 한마디: 꽃밭 제목과 같은 글꼴 */
+      .tg { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-bottom: 8px; cursor: pointer; }
+      /* 꽃밭 버튼 */
+      #mail { position: fixed; right: 18px; bottom: 22px; z-index: 5; display: none; width: 62px; height: 62px; border-radius: 50%; padding: 0; background: #f2b5cf; border: 0; align-items: center; justify-content: center; }
+      #mail svg { width: 28px; height: 28px; }
+      #allb { position: fixed; right: 14px; top: 14px; z-index: 5; display: none; min-height: 38px; font-size: 13px; background: rgba(255,255,255,.92); color: #14231e; border: 0; border-radius: 19px; }
+      #back { position: fixed; left: 14px; top: 14px; z-index: 5; display: none; background: rgba(0,0,0,.45); border: 0; width: 46px; padding: 0; font-size: 22px; }
+      #toast { position: fixed; left: 50%; top: 20px; transform: translateX(-50%); z-index: 20; background: #fff; color: #14231e; padding: 9px 18px; border-radius: 22px; font-size: 14px; display: none; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
+    </style>
+
+    <script src="https://cdn.jsdelivr.net/npm/p5@2/lib/p5.min.js"></script>
+    <script src="https://unpkg.com/ml5@1/dist/ml5.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+    <script src="firebase-config.js?v=28"></script>
+    <script src="sketch.js?v=28"></script>
+  </head>
+
+  <body>
+    <main></main>
+
+    <!-- 처음: 이름 + 나비 만들기 (한 번 정하면 못 바꿈) -->
+    <div class="overlay" id="make">
+      <div class="card">
+        <div id="pvBox"></div>
+        <div>
+          <h1>나의 나비 만들기</h1>
+          <p>한 번 정하면 바꿀 수 없어요. 친구들은 이 나비로 나를 알아봐요. 카메라를 사용해요.</p>
+          <div id="nameBox"><h4>이름</h4><input type="text" id="nameInput" maxlength="10" placeholder="이름" autocomplete="off" /></div>
+          <h4>나비 고르기</h4>
+          <div id="cands"></div>
+          <div class="row" style="margin-top:8px"><button id="rand">다른 나비 보기</button><button id="tweakBtn">조금 고치기</button></div>
+          <div id="tweak" style="display:none">
+            <h4>날개 모양</h4><div class="chips" id="cShape"></div>
+            <h4>색</h4><div class="chips" id="cColor"></div>
+            <h4>더듬이</h4><div class="chips" id="cAnt"></div>
+            <h4>무늬</h4><div class="chips" id="cPat"></div>
+            <h4>무늬 색</h4><div class="chips" id="cPc"></div>
+          </div>
+          <p id="taken" style="color:#f2b5cf;margin:10px 0 0;min-height:1em"></p>
+          <div class="row"><button class="main" id="makeOk">이 나비로 정하기</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 누구에게 보낼까요? -->
+    <div class="overlay" id="picker">
+      <div class="card">
+        <h2>누구에게 보낼까요?</h2>
+        <p>그 친구를 떠올리며 골라주세요.</p>
+        <div id="pickList"></div>
+        <label class="tg" id="msgTg"><input type="checkbox" id="msgOn" /> 날개에 한마디 (선택)</label>
+        <input type="text" id="msgInput" maxlength="8" placeholder="잘 지내?" autocomplete="off" style="display:none;margin-bottom:8px" />
+        <div class="row"><button id="pickCancel">닫기</button><button class="main" id="pickGo" disabled>이 친구에게</button></div>
+      </div>
+    </div>
+
+    <button id="mail" aria-label="나비 보내기">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#2a1220" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3.5 6.5 12 13l8.5-6.5" /></svg>
+    </button>
+    <button id="allb">나비 전체 받기</button>
+    <button id="back" aria-label="꽃밭으로 돌아가기">×</button>
+    <div id="toast"></div>
+  </body>
 </html>
