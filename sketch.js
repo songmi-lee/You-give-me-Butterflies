@@ -6,7 +6,7 @@
 //   H : 디버그 표시     N : 이 기기만 하루 뒤로 (주소 뒤 ?day=1 도 같음)     U : 손 올리기 대신 (날려 보내기)
 // 주소 뒤 ?reset : 이 기기의 사용자 정보를 지우고 처음부터
 
-const VERSION = "v31"; // 고칠 때마다 숫자를 올리고, index.html의 ?v= 숫자도 같이 올리기
+const VERSION = "v32"; // 고칠 때마다 숫자를 올리고, index.html의 ?v= 숫자도 같이 올리기
 
 function IS_MOBILE() { return /Android|iPhone|iPad/i.test(navigator.userAgent); }
 
@@ -227,7 +227,7 @@ function finishGate() { gate = null; if (me && me.d) enterGarden(); else if (pas
 // 정답은 코드에 그대로 쓰지 않고 해시값으로만 비교
 const QUIZ_HASH = 3666881943;
 function quizHash(s) { let x = 5381; for (const c of "ygmb-class:" + s) x = ((x * 33) ^ c.charCodeAt(0)) >>> 0; return x; }
-function passedQuiz() { try { return localStorage.getItem("ygmb_pass") === "1"; } catch (e) { return false; } }
+function passedQuiz() { if (window.SKIP_QUIZ) return true; try { return localStorage.getItem("ygmb_pass") === "1"; } catch (e) { return false; } }
 function showQuiz() {
   mode = "quiz"; setButtons();
   const boxes = [...document.querySelectorAll("#quiz .digit")], msg = document.getElementById("quizMsg");
