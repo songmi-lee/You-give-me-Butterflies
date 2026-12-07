@@ -101,12 +101,13 @@
     };
   }
   window.firebase = { initializeApp() {}, database() { return { ref }; } };
+  window.STORE_PREFIX = "ygmb_proto_"; // 웹앱과 다른 이름으로 저장 (같은 주소에서 계정이 섞이지 않게)
   window.SKIP_QUIZ = true; // 테스트용: 반 질문에 "건너뛰기(테스트버전)" 버튼
       window.FIREBASE_CONFIG = {};
   window.__proto = { load, save, put, newKey };
 })();
 </script>
-    <script src="sketch.js?v=33"></script>
+    <script src="sketch.js?v=34"></script>
   </head>
 
   <body>
@@ -195,7 +196,7 @@
       const MSGS = ["잘 지내?", "보고싶다", "화이팅!", "시간되면 연락해", "밥 한번 먹자", "요즘 어때?", "생각나서", "오늘도 수고했어", "시험 잘 봐", "건강 챙겨", "곧 만나자", "아프지 마", "그때 생각나", "꿈에 나왔어", "날씨 춥다", "힘내!", "", "", "", "", "", ""]; // 가짜 친구들의 한마디 (8자 이내). 빈 칸 = 한마디 없이 보낸 나비
       const P = window.__proto;
       const r = (n) => Math.floor(Math.random() * n);
-      const meId = () => { try { return (JSON.parse(localStorage.getItem("ygmb_me") || "null") || {}).id; } catch (e) { return null; } };
+      const meId = () => { try { return (JSON.parse(localStorage.getItem("ygmb_proto_me") || "null") || {}).id; } catch (e) { return null; } };
       const day = (off) => { const d = new Date(Date.now() - 4 * 3600000 + off * 86400000); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
       function seed() { // 가짜 반 친구 12명 (서로 다른 나비)
         const d = P.load(); d.users = d.users || {}; const used = new Set(Object.values(d.users).map((u) => JSON.stringify(u.d || {})));
@@ -239,7 +240,7 @@
         if (act === "recvMine") recvMine();
         if (act === "flowers") flowers();
         if (act === "day") window.dispatchEvent(new KeyboardEvent("keydown", { key: "n" }));
-        if (act === "reset") { localStorage.removeItem("__ygmb_proto_db"); localStorage.removeItem("ygmb_me"); localStorage.removeItem("ygmb_pass"); location.reload(); }
+        if (act === "reset") { localStorage.removeItem("__ygmb_proto_db"); localStorage.removeItem("ygmb_proto_me"); localStorage.removeItem("ygmb_proto_pass"); location.reload(); }
         document.getElementById("tpMenu").classList.remove("show");
       });
       window.addEventListener("load", seed);

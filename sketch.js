@@ -6,7 +6,9 @@
 //   H : 디버그 표시     N : 이 기기만 하루 뒤로 (주소 뒤 ?day=1 도 같음)     U : 손 올리기 대신 (날려 보내기)
 // 주소 뒤 ?reset : 이 기기의 사용자 정보를 지우고 처음부터
 
-const VERSION = "v33"; // 고칠 때마다 숫자를 올리고, index.html의 ?v= 숫자도 같이 올리기
+const VERSION = "v34"; // 고칠 때마다 숫자를 올리고, index.html의 ?v= 숫자도 같이 올리기
+// 브라우저에 기억하는 "나"와 반 질문 통과 기록. 프로토타입은 이름을 바꿔 따로 씀 (같은 주소의 웹앱 계정과 섞이지 않게)
+const KEY_ME = (window.STORE_PREFIX || "ygmb_") + "me", KEY_PASS = (window.STORE_PREFIX || "ygmb_") + "pass";
 
 function IS_MOBILE() { return /Android|iPhone|iPad/i.test(navigator.userAgent); }
 
@@ -67,7 +69,7 @@ async function setup() {
   const pv = document.createElement("canvas"); pv.id = "pv"; document.getElementById("pvBox").appendChild(pv);
   bindUI(); bindQuiz(); initMusic();
   initFirebase();
-  if (new URLSearchParams(location.search).has("reset")) { try { localStorage.removeItem("ygmb_me"); localStorage.removeItem("ygmb_pass"); } catch (e) {} }
+  if (new URLSearchParams(location.search).has("reset")) { try { localStorage.removeItem(KEY_ME); localStorage.removeItem(KEY_PASS); } catch (e) {} }
   me = loadMe();
   startGate(); // 오프닝(울타리) 화면 → 누르면 열리고 꽃밭(처음이면 나비 만들기)으로
   handPose = await ml5.handPose({ flipped: true, maxHands: 1 });
@@ -128,8 +130,8 @@ function writeReceive(groups) {
 }
 
 // ───────── 나 ─────────
-function loadMe() { try { return JSON.parse(localStorage.getItem("ygmb_me") || "null"); } catch (e) { return null; } }
-function saveMe() { try { localStorage.setItem("ygmb_me", JSON.stringify(me)); } catch (e) {} }
+function loadMe() { try { return JSON.parse(localStorage.getItem(KEY_ME) || "null"); } catch (e) { return null; } }
+function saveMe() { try { localStorage.setItem(KEY_ME, JSON.stringify(me)); } catch (e) {} }
 
 // ───────── 화면 ─────────
 function show(id, on) { document.getElementById(id).classList.toggle("show", on); }
@@ -227,7 +229,7 @@ function finishGate() { gate = null; if (me && me.d) enterGarden(); else if (pas
 // 정답은 코드에 그대로 쓰지 않고 해시값으로만 비교
 const QUIZ_HASH = 3666881943;
 function quizHash(s) { let x = 5381; for (const c of "ygmb-class:" + s) x = ((x * 33) ^ c.charCodeAt(0)) >>> 0; return x; }
-function passedQuiz() { try { return localStorage.getItem("ygmb_pass") === "1"; } catch (e) { return false; } }
+function passedQuiz() { try { return localStorage.getItem(KEY_PASS) === "1"; } catch (e) { return false; } }
 function showQuiz() {
   mode = "quiz"; setButtons();
   const boxes = [...document.querySelectorAll("#quiz .digit")], msg = document.getElementById("quizMsg");
@@ -240,7 +242,7 @@ function bindQuiz() {
     const v = boxes.map((b) => b.value).join("");
     if (v.length < 3) { msg.textContent = "세 칸을 모두 채워주세요"; return; }
     if (quizHash(v) === QUIZ_HASH) {
-      try { localStorage.setItem("ygmb_pass", "1"); } catch (e) {}
+      try { localStorage.setItem(KEY_PASS, "1"); } catch (e) {}
       show("quiz", false); showMake();
     } else {
       msg.textContent = "음… 다시 생각해볼까요?";
@@ -255,7 +257,7 @@ function bindQuiz() {
   const go = document.getElementById("quizGo");
   if (window.SKIP_QUIZ) { // 테스트용: 질문은 그대로 보이고, 확인 대신 건너뛰기 (숫자를 맞게 넣어도 통과)
     go.textContent = "건너뛰기(테스트버전)";
-    go.onclick = () => { try { localStorage.setItem("ygmb_pass", "1"); } catch (e) {} show("quiz", false); showMake(); };
+    go.onclick = () => { try { localStorage.setItem(KEY_PASS, "1"); } catch (e) {} show("quiz", false); showMake(); };
   } else go.onclick = check;
 }
 function drawGate(W, H) {
