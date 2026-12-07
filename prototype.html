@@ -76,6 +76,8 @@
     <script src="https://unpkg.com/ml5@1/dist/ml5.js"></script>
 <script>
 // ───────── 프로토타입 전용: Firebase 대신 이 브라우저 안에만 저장하는 가짜 저장소 ─────────
+// 주소 뒤 ?reset: 프로토타입은 "나"뿐 아니라 가짜 데이터까지 전부 지우고 처음부터 (가짜 친구 12명은 다시 생김)
+try { if (new URLSearchParams(location.search).has("reset")) ["__ygmb_proto_db", "ygmb_proto_me", "ygmb_proto_pass"].forEach((k) => localStorage.removeItem(k)); } catch (e) {}
 (function () {
   const KEY = "__ygmb_proto_db";
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; } };
@@ -107,7 +109,7 @@
   window.__proto = { load, save, put, newKey };
 })();
 </script>
-    <script src="sketch.js?v=34"></script>
+    <script src="sketch.js?v=35"></script>
   </head>
 
   <body>
@@ -181,6 +183,7 @@
     <div id="tp">
       <div id="tpMenu">
         <small>프로토타입 테스트 (이 브라우저에만 저장돼요)</small>
+        <button data-a="jiyun">지윤이 나비 보내기 (“보고 싶다”)</button>
         <button data-a="send3">친구 3명이 나에게 나비 보내기</button>
         <button data-a="send12">반 친구 12명이 보내기 (전체 받기 확인)</button>
         <button data-a="recvMine">친구들이 내 나비 받기 (반짝임 확인)</button>
@@ -199,7 +202,10 @@
       const meId = () => { try { return (JSON.parse(localStorage.getItem("ygmb_proto_me") || "null") || {}).id; } catch (e) { return null; } };
       const day = (off) => { const d = new Date(Date.now() - 4 * 3600000 + off * 86400000); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
       function seed() { // 가짜 반 친구 12명 (서로 다른 나비)
-        const d = P.load(); d.users = d.users || {}; const used = new Set(Object.values(d.users).map((u) => JSON.stringify(u.d || {})));
+        const d = P.load(); d.users = d.users || {};
+        // 영상용 고정 친구 "지윤": 긴꼬리, 파란색, 동글 더듬이, 끝색 흰색
+        if (!d.users.jiyun) d.users.jiyun = { name: "지윤", d: { shape: 6, color: 5, ant: 0, pat: 1, pc: 0 }, joined: Date.now() - 20000 };
+        const used = new Set(Object.values(d.users).map((u) => JSON.stringify(u.d || {})));
         NAMES.forEach((nm, i) => {
           const id = "fake" + i; if (d.users[id]) return;
           let des; do { des = { shape: r(7), color: r(8), ant: r(3), pat: r(4), pc: r(4) }; } while (used.has(JSON.stringify(des)));
@@ -212,6 +218,12 @@
         seed(); const d = P.load(); d.butterflies = d.butterflies || {};
         const ids = Object.keys(d.users).filter((id) => id.startsWith("fake")).sort(() => Math.random() - 0.5).slice(0, count);
         ids.forEach((id) => { const n = 1 + r(3); for (let j = 0; j < n; j++) d.butterflies[P.newKey() + j] = { from: id, to: me, date: day(-j - 1), sat: 60 + r(41), msg: j === 0 ? MSGS[r(MSGS.length)] : "", received: false, t: Date.now() - j * 1000 }; });
+        P.save(d);
+      }
+      function fromJiyun() { // 지윤이 나에게 "보고 싶다" 나비 한 마리
+        const me = meId(); if (!me) return alert("먼저 나비를 만들어 주세요");
+        seed(); const d = P.load(); d.butterflies = d.butterflies || {};
+        d.butterflies[P.newKey()] = { from: "jiyun", to: me, date: day(0), sat: 90, msg: "보고 싶다", received: false, t: Date.now() };
         P.save(d);
       }
       function recvMine() {
@@ -235,6 +247,7 @@
       document.getElementById("tpMenu").addEventListener("click", (e) => {
         const a = e.target.closest("button[data-a]"); if (!a) return;
         const act = a.dataset.a;
+        if (act === "jiyun") fromJiyun();
         if (act === "send3") sendFrom(3);
         if (act === "send12") sendFrom(12);
         if (act === "recvMine") recvMine();
