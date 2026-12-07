@@ -101,12 +101,12 @@
     };
   }
   window.firebase = { initializeApp() {}, database() { return { ref }; } };
-  window.SKIP_QUIZ = true; // 테스트용은 반 질문 없이 바로 나비 만들기
+  window.SKIP_QUIZ = true; // 테스트용: 반 질문에 "건너뛰기(테스트버전)" 버튼
       window.FIREBASE_CONFIG = {};
   window.__proto = { load, save, put, newKey };
 })();
 </script>
-    <script src="sketch.js?v=32"></script>
+    <script src="sketch.js?v=33"></script>
   </head>
 
   <body>

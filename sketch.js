@@ -6,7 +6,7 @@
 //   H : 디버그 표시     N : 이 기기만 하루 뒤로 (주소 뒤 ?day=1 도 같음)     U : 손 올리기 대신 (날려 보내기)
 // 주소 뒤 ?reset : 이 기기의 사용자 정보를 지우고 처음부터
 
-const VERSION = "v32"; // 고칠 때마다 숫자를 올리고, index.html의 ?v= 숫자도 같이 올리기
+const VERSION = "v33"; // 고칠 때마다 숫자를 올리고, index.html의 ?v= 숫자도 같이 올리기
 
 function IS_MOBILE() { return /Android|iPhone|iPad/i.test(navigator.userAgent); }
 
@@ -227,7 +227,7 @@ function finishGate() { gate = null; if (me && me.d) enterGarden(); else if (pas
 // 정답은 코드에 그대로 쓰지 않고 해시값으로만 비교
 const QUIZ_HASH = 3666881943;
 function quizHash(s) { let x = 5381; for (const c of "ygmb-class:" + s) x = ((x * 33) ^ c.charCodeAt(0)) >>> 0; return x; }
-function passedQuiz() { if (window.SKIP_QUIZ) return true; try { return localStorage.getItem("ygmb_pass") === "1"; } catch (e) { return false; } }
+function passedQuiz() { try { return localStorage.getItem("ygmb_pass") === "1"; } catch (e) { return false; } }
 function showQuiz() {
   mode = "quiz"; setButtons();
   const boxes = [...document.querySelectorAll("#quiz .digit")], msg = document.getElementById("quizMsg");
@@ -252,7 +252,11 @@ function bindQuiz() {
     b.addEventListener("input", () => { b.value = b.value.replace(/[^0-9]/g, "").slice(-1); if (b.value && i < 2) boxes[i + 1].focus(); if (b.value && i === 2) check(); });
     b.addEventListener("keydown", (e) => { if (e.key === "Backspace" && !b.value && i > 0) { boxes[i - 1].focus(); boxes[i - 1].value = ""; e.preventDefault(); } if (e.key === "Enter") check(); });
   });
-  document.getElementById("quizGo").onclick = check;
+  const go = document.getElementById("quizGo");
+  if (window.SKIP_QUIZ) { // 테스트용: 질문은 그대로 보이고, 확인 대신 건너뛰기 (숫자를 맞게 넣어도 통과)
+    go.textContent = "건너뛰기(테스트버전)";
+    go.onclick = () => { try { localStorage.setItem("ygmb_pass", "1"); } catch (e) {} show("quiz", false); showMake(); };
+  } else go.onclick = check;
 }
 function drawGate(W, H) {
   // 뒤: 내 꽃밭 (처음 온 사람은 하늘과 땅만)
