@@ -23,6 +23,14 @@
       input[type=text] { width: 100%; box-sizing: border-box; font-size: 16px; padding: 11px 14px; border-radius: 12px; border: 1px solid #3a5649; background: #0f1c18; color: #fff; }
       .overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(8, 16, 13, 0.78); z-index: 10; padding: 16px; overflow: auto; }
       .overlay.show { display: flex; }
+      /* 반 질문: 세 칸 */
+      .digits { display: flex; justify-content: center; gap: 10px; margin: 18px 0 6px; }
+      .digit { width: 54px; height: 64px; text-align: center; font-size: 28px; font-family: "Gowun Dodum", sans-serif; border-radius: 12px; border: 1px solid #3a5649; background: #0f1c18; color: #fff; padding: 0; }
+      .digit:focus { outline: none; border-color: #f2b5cf; }
+      #quizMsg { min-height: 20px; font-size: 13px; color: #f2b5cf; }
+      .shake { animation: shake 0.35s; }
+      @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+      @media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
       .card { width: min(360px, 100%); background: #17271f; border: 1px solid #2c4339; border-radius: 18px; padding: 20px 18px; max-height: 100%; overflow: auto; box-sizing: border-box; }
       .card h1, .card h2 { font-family: "Gowun Dodum", sans-serif; font-weight: 400; margin: 0 0 4px; }
       .card h1 { font-size: 24px; } .card h2 { font-size: 21px; }
@@ -54,6 +62,13 @@
       #mail svg { width: 28px; height: 28px; }
       #allb { position: fixed; right: 14px; top: 14px; z-index: 5; display: none; min-height: 38px; font-size: 13px; background: rgba(255,255,255,.92); color: #14231e; border: 0; border-radius: 19px; }
       #back { position: fixed; left: 14px; top: 14px; z-index: 5; display: none; background: rgba(0,0,0,.45); border: 0; width: 46px; padding: 0; font-size: 22px; }
+      /* 배경음악 소리 조절 (왼쪽 아래) */
+      #volBox { position: fixed; left: 12px; bottom: 24px; z-index: 15; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 10px; border-radius: 20px; background: rgba(10, 20, 16, 0.45); color: #fff; }
+      #volBox svg { width: 18px; height: 18px; flex: none; }
+      #vol { -webkit-appearance: none; appearance: none; width: 96px; height: 4px; border-radius: 2px; background: linear-gradient(to right, #f2b5cf var(--p, 50%), rgba(255,255,255,.35) var(--p, 50%)); outline: none; margin: 0; }
+      #vol::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 0; cursor: pointer; }
+      #vol::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 0; cursor: pointer; }
+      #vol:focus-visible { box-shadow: 0 0 0 3px rgba(242,181,207,.6); }
       #toast { position: fixed; left: 50%; top: 20px; transform: translateX(-50%); z-index: 20; background: #fff; color: #14231e; padding: 9px 18px; border-radius: 22px; font-size: 14px; display: none; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
     </style>
 
@@ -90,20 +105,30 @@
   window.__proto = { load, save, put, newKey };
 })();
 </script>
-    <script src="sketch.js?v=28"></script>
+    <script src="sketch.js?v=31"></script>
   </head>
 
   <body>
     <main></main>
 
     <!-- 처음: 이름 + 나비 만들기 (한 번 정하면 못 바꿈) -->
+    <!-- 처음 가입할 때: 그 반 사람만 아는 질문 -->
+    <div class="overlay" id="quiz">
+      <div class="card" style="text-align:center">
+        <h2>우리 몇 반이었지?</h2>
+        <p>학년 한 자리, 반 두 자리</p>
+        <div class="digits"><input class="digit" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="학년" /><input class="digit" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="반 첫째 자리" /><input class="digit" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="반 둘째 자리" /></div>
+        <div id="quizMsg" aria-live="polite"></div>
+        <div class="row"><button class="main" id="quizGo">확인</button></div>
+      </div>
+    </div>
     <div class="overlay" id="make">
       <div class="card">
         <div id="pvBox"></div>
         <div>
           <h1>나의 나비 만들기</h1>
           <p>한 번 정하면 바꿀 수 없어요. 친구들은 이 나비로 나를 알아봐요. 카메라를 사용해요.</p>
-          <div id="nameBox"><h4>이름</h4><input type="text" id="nameInput" maxlength="10" placeholder="이름" autocomplete="off" /></div>
+          <div id="nameBox"><h4>이름</h4><input type="text" id="nameInput" maxlength="10" placeholder="본명을 적어주세요" autocomplete="off" /></div>
           <h4>나비 고르기</h4>
           <div id="cands"></div>
           <div class="row" style="margin-top:8px"><button id="rand">다른 나비 보기</button><button id="tweakBtn">조금 고치기</button></div>
@@ -138,6 +163,10 @@
     <button id="allb">나비 전체 받기</button>
     <button id="back" aria-label="꽃밭으로 돌아가기">×</button>
     <div id="toast"></div>
+    <!-- 울타리 문을 누르면 효과음, 이어서 배경음악 (끝나면 1.5초 쉬고 다시) -->
+    <audio id="bgm" src="audio/bgm.mp3?v=1" preload="auto"></audio>
+    <audio id="sfxOpen" src="audio/open.mp3?v=1" preload="auto"></audio>
+    <div id="volBox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path id="volWave" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><input id="vol" type="range" min="0" max="100" step="1" value="50" aria-label="배경음악 소리 크기" /></div>
     <!-- 프로토타입 전용 테스트 메뉴 -->
     <style>
       #tp { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 8; display: flex; flex-direction: column; align-items: center; gap: 6px; }
@@ -162,7 +191,7 @@
     <script>
     (function () {
       const NAMES = ["지수", "민준", "서연", "하늘", "도윤", "예린", "시우", "유나", "건우", "채원", "현우", "다은"];
-      const MSGS = ["", "", "잘지내?", "", "보고싶다", "", "화이팅", ""];
+      const MSGS = ["잘 지내?", "보고싶다", "화이팅!", "시간되면 연락해", "밥 한번 먹자", "요즘 어때?", "생각나서", "오늘도 수고했어", "시험 잘 봐", "건강 챙겨", "곧 만나자", "아프지 마", "그때 생각나", "꿈에 나왔어", "날씨 춥다", "힘내!", "", "", "", "", "", ""]; // 가짜 친구들의 한마디 (8자 이내). 빈 칸 = 한마디 없이 보낸 나비
       const P = window.__proto;
       const r = (n) => Math.floor(Math.random() * n);
       const meId = () => { try { return (JSON.parse(localStorage.getItem("ygmb_me") || "null") || {}).id; } catch (e) { return null; } };
@@ -209,7 +238,7 @@
         if (act === "recvMine") recvMine();
         if (act === "flowers") flowers();
         if (act === "day") window.dispatchEvent(new KeyboardEvent("keydown", { key: "n" }));
-        if (act === "reset") { localStorage.removeItem("__ygmb_proto_db"); localStorage.removeItem("ygmb_me"); location.reload(); }
+        if (act === "reset") { localStorage.removeItem("__ygmb_proto_db"); localStorage.removeItem("ygmb_me"); localStorage.removeItem("ygmb_pass"); location.reload(); }
         document.getElementById("tpMenu").classList.remove("show");
       });
       window.addEventListener("load", seed);

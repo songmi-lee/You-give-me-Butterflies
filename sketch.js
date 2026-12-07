@@ -6,7 +6,7 @@
 //   H : 디버그 표시     N : 이 기기만 하루 뒤로 (주소 뒤 ?day=1 도 같음)     U : 손 올리기 대신 (날려 보내기)
 // 주소 뒤 ?reset : 이 기기의 사용자 정보를 지우고 처음부터
 
-const VERSION = "v28"; // 고칠 때마다 숫자를 올리고, index.html의 ?v= 숫자도 같이 올리기
+const VERSION = "v31"; // 고칠 때마다 숫자를 올리고, index.html의 ?v= 숫자도 같이 올리기
 
 function IS_MOBILE() { return /Android|iPhone|iPad/i.test(navigator.userAgent); }
 
@@ -65,9 +65,9 @@ async function setup() {
   ctx = drawingContext;
   // 나비 미리보기 캔버스 (p5 캔버스가 만들어진 뒤에 따로 붙임)
   const pv = document.createElement("canvas"); pv.id = "pv"; document.getElementById("pvBox").appendChild(pv);
-  bindUI();
+  bindUI(); bindQuiz(); initMusic();
   initFirebase();
-  if (new URLSearchParams(location.search).has("reset")) { try { localStorage.removeItem("ygmb_me"); } catch (e) {} }
+  if (new URLSearchParams(location.search).has("reset")) { try { localStorage.removeItem("ygmb_me"); localStorage.removeItem("ygmb_pass"); } catch (e) {} }
   me = loadMe();
   startGate(); // 오프닝(울타리) 화면 → 누르면 열리고 꽃밭(처음이면 나비 만들기)으로
   handPose = await ml5.handPose({ flipped: true, maxHands: 1 });
@@ -141,6 +141,59 @@ function setButtons() {
   if (!g) document.getElementById("allb").style.display = "none";
 }
 
+// ───────── 배경음악 ─────────
+// 브라우저는 사용자가 한 번 누르기 전엔 소리를 막으므로, 울타리 문을 누르는 순간 시작
+// 끝나면 1.5초 쉬었다가 처음부터 다시. 소리 크기는 왼쪽 아래 막대로, 그 기기에 기억됨
+// 아이폰·아이패드는 audio.volume을 바꿀 수 없어서 Web Audio의 gain으로 조절
+const bgm = { el: null, sfx: null, gain: null, vol: 0.5, started: false, fade: 1 };
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function initMusic() {
+  bgm.el = document.getElementById("bgm"); bgm.sfx = document.getElementById("sfxOpen"); const sl = document.getElementById("vol");
+  if (!bgm.el || !sl) return;
+  try { const v = parseFloat(localStorage.getItem("ygmb_vol")); if (!isNaN(v)) bgm.vol = Math.min(1, Math.max(0, v)); } catch (e) {}
+  sl.value = Math.round(bgm.vol * 100); paintVol();
+  sl.addEventListener("input", () => {
+    bgm.vol = sl.value / 100; applyVol(); paintVol();
+    try { localStorage.setItem("ygmb_vol", String(bgm.vol)); } catch (e) {}
+    if (!bgm.started) startMusic(); // 소리 막대를 먼저 만져도 시작
+  });
+  bgm.el.addEventListener("ended", () => setTimeout(() => { bgm.el.currentTime = 0; bgm.el.play().catch(() => {}); }, 1500));
+}
+// 울타리 문을 누르면: 문 열리는 효과음이 먼저, 1.6초 뒤 배경음악이 2초에 걸쳐 서서히 커짐
+function startMusic(withSfx = false) {
+  if (bgm.started || !bgm.el) return;
+  bgm.started = true;
+  if (IOS && !bgm.gain) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext, ac = new AC();
+      bgm.gain = ac.createGain(); bgm.gain.connect(ac.destination);
+      bgm.sgain = ac.createGain(); bgm.sgain.connect(ac.destination);
+      ac.createMediaElementSource(bgm.el).connect(bgm.gain);
+      if (bgm.sfx) ac.createMediaElementSource(bgm.sfx).connect(bgm.sgain);
+      ac.resume();
+    } catch (e) { bgm.gain = bgm.sgain = null; }
+  }
+  const sfx = withSfx && bgm.sfx;
+  if (sfx) { bgm.sfx.currentTime = 0; bgm.sfx.play().catch(() => {}); }
+  bgm.fade = 0; applyVol();
+  setTimeout(() => {
+    bgm.el.play().then(() => {
+      const t0 = performance.now();
+      const iv = setInterval(() => { bgm.fade = Math.min(1, (performance.now() - t0) / 2000); applyVol(); if (bgm.fade >= 1) clearInterval(iv); }, 50);
+    }).catch(() => { bgm.started = false; bgm.fade = 1; }); // 막히면 다음 누름 때 다시 시도
+  }, sfx ? 1600 : 0);
+}
+function applyVol() {
+  const v = bgm.vol * bgm.fade;
+  if (bgm.gain) bgm.gain.gain.value = v; else if (bgm.el) bgm.el.volume = v;
+  if (bgm.sgain) bgm.sgain.gain.value = bgm.vol; else if (bgm.sfx) bgm.sfx.volume = bgm.vol; // 효과음도 같은 소리 막대를 따름
+}
+function paintVol() {
+  const sl = document.getElementById("vol"), wave = document.getElementById("volWave");
+  if (sl) sl.style.setProperty("--p", sl.value + "%");
+  if (wave) wave.style.opacity = bgm.vol > 0 ? 1 : 0.25;
+}
+
 // ───────── 오프닝: 꽃밭 울타리 ─────────
 // 매번 앱을 열 때 보임. 누르면 가운데 문이 1초 안에 열리면서 뒤에 있던 꽃밭이 드러남 (열리는 중에 또 누르면 바로 넘어감)
 // 받을 나비가 있으면 그 사람들의 나비가 울타리 위에 앉아 있음
@@ -153,16 +206,58 @@ function startGate() {
   else ready();
   setTimeout(ready, 2500); // 글꼴이 너무 늦으면 그냥 그림
 }
-function openGate() { if (!gate) return; if (!gate.t0) gate.t0 = millis(); else gate.t0 = millis() - GATE_OPEN; }
-function finishGate() { gate = null; if (me && me.d) enterGarden(); else showMake(); }
+function openGate() { startMusic(true); if (!gate) return; if (!gate.t0) gate.t0 = millis(); else gate.t0 = millis() - GATE_OPEN; }
+// 처음 온 사람의 배경: 하늘과 땅만
+function drawEmptySky(W, H) {
+  const sky = skyNow(), gy = H * 0.67, sg = ctx.createLinearGradient(0, 0, 0, gy + 20);
+  sg.addColorStop(0, sky.top); sg.addColorStop(1, sky.bottom); ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H);
+  drawStars(sky, W, gy, 0);
+  sky.ground.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(0, gy + H * 0.08 * i, W, H); });
+}
+// 밤하늘 별 (꽃밭과 오프닝이 같이 씀)
+function drawStars(sky, W, gy, sx) {
+  if (sky.night <= 0.02) return;
+  const base = ctx.globalAlpha;
+  ctx.fillStyle = `rgba(255,255,255,${0.5 * sky.night})`;
+  for (let i = 0; i < 90; i++) { const tw = 0.6 + 0.4 * Math.sin(millis() * 0.0008 + i); ctx.globalAlpha = base * tw; ctx.fillRect(((i * 97 - sx * 0.3) % W + W) % W, (i * 53) % Math.max(gy - 40, 1), 1.6, 1.6); }
+  ctx.globalAlpha = base;
+}
+function finishGate() { gate = null; if (me && me.d) enterGarden(); else if (passedQuiz()) showMake(); else showQuiz(); }
+// ───────── 처음 가입할 때: "우리 몇 반이었지?" (그 반 사람만 아는 질문) ─────────
+// 정답은 코드에 그대로 쓰지 않고 해시값으로만 비교
+const QUIZ_HASH = 3666881943;
+function quizHash(s) { let x = 5381; for (const c of "ygmb-class:" + s) x = ((x * 33) ^ c.charCodeAt(0)) >>> 0; return x; }
+function passedQuiz() { try { return localStorage.getItem("ygmb_pass") === "1"; } catch (e) { return false; } }
+function showQuiz() {
+  mode = "quiz"; setButtons();
+  const boxes = [...document.querySelectorAll("#quiz .digit")], msg = document.getElementById("quizMsg");
+  boxes.forEach((b) => (b.value = "")); msg.textContent = "";
+  show("quiz", true); setTimeout(() => boxes[0].focus(), 50);
+}
+function bindQuiz() {
+  const boxes = [...document.querySelectorAll("#quiz .digit")], msg = document.getElementById("quizMsg"), card = document.querySelector("#quiz .card");
+  const check = () => {
+    const v = boxes.map((b) => b.value).join("");
+    if (v.length < 3) { msg.textContent = "세 칸을 모두 채워주세요"; return; }
+    if (quizHash(v) === QUIZ_HASH) {
+      try { localStorage.setItem("ygmb_pass", "1"); } catch (e) {}
+      show("quiz", false); showMake();
+    } else {
+      msg.textContent = "음… 다시 생각해볼까요?";
+      card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake");
+      boxes.forEach((b) => (b.value = "")); boxes[0].focus();
+    }
+  };
+  boxes.forEach((b, i) => {
+    b.addEventListener("input", () => { b.value = b.value.replace(/[^0-9]/g, "").slice(-1); if (b.value && i < 2) boxes[i + 1].focus(); if (b.value && i === 2) check(); });
+    b.addEventListener("keydown", (e) => { if (e.key === "Backspace" && !b.value && i > 0) { boxes[i - 1].focus(); boxes[i - 1].value = ""; e.preventDefault(); } if (e.key === "Enter") check(); });
+  });
+  document.getElementById("quizGo").onclick = check;
+}
 function drawGate(W, H) {
   // 뒤: 내 꽃밭 (처음 온 사람은 하늘과 땅만)
   if (me && me.d) drawGarden(W, H);
-  else {
-    const sky = skyNow(), gy = H * 0.67, sg = ctx.createLinearGradient(0, 0, 0, gy + 20);
-    sg.addColorStop(0, sky.top); sg.addColorStop(1, sky.bottom); ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H);
-    sky.ground.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(0, gy + H * 0.08 * i, W, H); });
-  }
+  else drawEmptySky(W, H);
   document.getElementById("allb").style.display = "none";
   const t = gate.t0 ? cl((millis() - gate.t0) / GATE_OPEN, 0, 1) : 0;
   if (t >= 1) { finishGate(); return; }
@@ -173,7 +268,7 @@ function drawGate(W, H) {
   const vg = ctx.createLinearGradient(0, 0, 0, H);
   vg.addColorStop(0, sky.top); vg.addColorStop(0.7, sky.bottom); vg.addColorStop(1, sky.ground[0]);
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-  if (sky.night > 0.02) { ctx.fillStyle = `rgba(255,255,255,${0.5 * sky.night})`; for (let i = 0; i < 70; i++) ctx.fillRect((i * 97) % W, (i * 53) % (H * 0.55), 1.6, 1.6); }
+  { const a = ctx.globalAlpha; drawStars(sky, W, H * 0.67, 0); ctx.globalAlpha = a; } // 꽃밭 하늘과 똑같은 별
   // 울타리 위치
   const fy = H * 0.63, fb = H * 0.86, ph = fb - fy;
   const pw = cl(W / 30, 12, 26), step = pw * 1.55, gw = Math.min(W * 0.34, 240 * k + 40), gx0 = W / 2 - gw / 2, gx1 = W / 2 + gw / 2;
@@ -336,7 +431,7 @@ function bindUI() {
   $("allb").onclick = () => startRecv("*");
 
   const onUI = (e) => e.target.closest && e.target.closest("button, input, .overlay");
-  document.addEventListener("pointerdown", (e) => { if (mode === "gate") { openGate(); return; } if (onUI(e) || mode !== "garden") return; drag = { x0: e.clientX, s0: scrollX, moved: false }; });
+  document.addEventListener("pointerdown", (e) => { if (mode === "gate") { if (!onUI(e)) openGate(); return; } if (onUI(e) || mode !== "garden") return; drag = { x0: e.clientX, s0: scrollX, moved: false }; });
   document.addEventListener("pointermove", (e) => {
     if (mode !== "garden") return;
     if (drag) {
@@ -370,6 +465,7 @@ function draw() {
   const W = width, H = height;
   ctx.fillStyle = "#0f1c18"; ctx.fillRect(0, 0, W, H);
   if (mode === "gate") { drawGate(W, H); ctx.fillStyle = "rgba(255,255,255,.3)"; ctx.font = "11px monospace"; ctx.textAlign = "left"; ctx.fillText(VERSION, 8, H - 8); return; }
+  if (mode === "quiz") { drawEmptySky(W, H); return; }
   if (mode === "make") { drawMakePreview(); return; }
   if (!me) return;
 
@@ -424,11 +520,7 @@ function drawGarden(W, H) {
   const sg = ctx.createLinearGradient(0, 0, 0, gy + 20);
   sg.addColorStop(0, sky.top); sg.addColorStop(1, sky.bottom);
   ctx.fillStyle = sg; ctx.fillRect(0, 0, W, gy + 30);
-  if (sky.night > 0.02) {
-    ctx.fillStyle = `rgba(255,255,255,${0.5 * sky.night})`;
-    for (let i = 0; i < 90; i++) { const tw = 0.6 + 0.4 * Math.sin(millis() * 0.0008 + i); ctx.globalAlpha = tw; ctx.fillRect(((i * 97 - scrollX * 0.3) % W + W) % W, (i * 53) % Math.max(gy - 40, 1), 1.6, 1.6); }
-    ctx.globalAlpha = 1;
-  }
+  drawStars(sky, W, gy, scrollX);
   sky.ground.map((c, i) => [c, gy + H * 0.08 * i, [0.6, 0.8, 1][i]]).forEach(([c, y0, par], bi) => {
     ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(0, y0);
     for (let x = 0; x <= W + 20; x += 20) { const wx = x + scrollX * par; ctx.lineTo(x, y0 + Math.sin(wx * 0.018 + bi * 2) * 5); }
@@ -1133,7 +1225,8 @@ function drawBloom(c, kind, f, d, h, n, s, plant = null) {
   // 동글꽃·코스모스·벚꽃·별꽃: 1마리 4장, 2~4마리 5장, 5마리 이상 6장 + 안쪽 꽃잎 한 겹
   const k = [4, 5, 6][tier], len = (n <= 1 ? 9 : 11.5) * s, path = petalPath(kind);
   const wid = kind === "cosmos" ? len * 0.95 : len;
-  for (let i = 0; i < k; i++) petal(path, -Math.PI / 2 + i * Math.PI * 2 / k, len, wid, bAt(i, k), 83);
+  const turn = tier === 0 ? Math.PI / 4 : 0; // 1마리 꽃(4장)은 +자가 아니라 x자로
+  for (let i = 0; i < k; i++) petal(path, -Math.PI / 2 + turn + i * Math.PI * 2 / k, len, wid, bAt(i, k), 83);
   if (tier === 2) for (let i = 0; i < k; i++) petal(path, -Math.PI / 2 + (i + 0.5) * Math.PI * 2 / k, len * 0.58, wid * 0.58, bAt(i, k), 90);
   dot((n <= 1 ? 2.2 : 3) * s);
 }
