@@ -6,7 +6,7 @@
 //   H : 디버그 표시     N : 이 기기만 하루 뒤로 (주소 뒤 ?day=1 도 같음)     U : 손 올리기 대신 (날려 보내기)
 // 주소 뒤 ?reset : 이 기기의 사용자 정보를 지우고 처음부터
 
-const VERSION = "v34"; // 고칠 때마다 숫자를 올리고, index.html의 ?v= 숫자도 같이 올리기
+const VERSION = "v36"; // 고칠 때마다 숫자를 올리고, index.html의 ?v= 숫자도 같이 올리기
 // 브라우저에 기억하는 "나"와 반 질문 통과 기록. 프로토타입은 이름을 바꿔 따로 씀 (같은 주소의 웹앱 계정과 섞이지 않게)
 const KEY_ME = (window.STORE_PREFIX || "ygmb_") + "me", KEY_PASS = (window.STORE_PREFIX || "ygmb_") + "pass";
 
@@ -44,7 +44,9 @@ const DOW = ["일", "월", "화", "수", "목", "금", "토"];
 let video = null, handPose = null, ctx;
 let hands = [], smoothKP = null, rawKP = null, lastSeen = 0;
 let debug = false;
-let dayOffset = Number(new URLSearchParams(location.search).get("day") || 0);
+let dayOffset = 0; // 제출용: 주소 뒤 ?day=로 날짜를 넘기는 기능도 막음 (하루 한 번 규칙을 지키기 위해)
+// 프로토타입의 테스트 메뉴 "다음 날로"만 쓰는 통로 (웹앱에는 이 메뉴가 없음)
+window.__nextDay = () => { if (!window.__proto) return; dayOffset++; toast("이 기기 날짜: " + dayLabel()); };
 
 let db = null, users = {}, bflies = {}, flowersDB = {};
 let me = null; // { id, name, d:{shape,color,ant} }
@@ -451,9 +453,7 @@ function bindUI() {
   window.addEventListener("keydown", (e) => {
     if (document.activeElement && document.activeElement.tagName === "INPUT") return;
     if (mode === "gate" && (e.key === "Enter" || e.key === " ")) { openGate(); return; }
-    if (e.key === "h" || e.key === "H") debug = !debug;
-    if (e.key === "n" || e.key === "N") { dayOffset++; toast("이 기기 날짜: " + dayLabel()); }
-    if ((e.key === "u" || e.key === "U") && send && send.phase === "BUTTERFLY") flyAway();
+    // 제출용: 테스트 키(H 디버그, N 날짜 넘기기, U 바로 날려 보내기)는 막음
   });
 }
 

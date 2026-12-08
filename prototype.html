@@ -109,7 +109,7 @@ try { if (new URLSearchParams(location.search).has("reset")) ["__ygmb_proto_db",
   window.__proto = { load, save, put, newKey };
 })();
 </script>
-    <script src="sketch.js?v=35"></script>
+    <script src="sketch.js?v=36"></script>
   </head>
 
   <body>
@@ -168,7 +168,7 @@ try { if (new URLSearchParams(location.search).has("reset")) ["__ygmb_proto_db",
     <button id="back" aria-label="꽃밭으로 돌아가기">×</button>
     <div id="toast"></div>
     <!-- 울타리 문을 누르면 효과음, 이어서 배경음악 (끝나면 1.5초 쉬고 다시) -->
-    <audio id="bgm" src="audio/bgm.mp3?v=1" preload="auto"></audio>
+    <audio id="bgm" src="audio/bgm.mp3?v=2" preload="auto"></audio>
     <audio id="sfxOpen" src="audio/open.mp3?v=1" preload="auto"></audio>
     <div id="volBox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path id="volWave" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><input id="vol" type="range" min="0" max="100" step="1" value="50" aria-label="배경음악 소리 크기" /></div>
     <!-- 프로토타입 전용 테스트 메뉴 -->
@@ -241,7 +241,7 @@ try { if (new URLSearchParams(location.search).has("reset")) ["__ygmb_proto_db",
         if (act === "send12") sendFrom(12);
         if (act === "recvMine") recvMine();
         if (act === "flowers") flowers();
-        if (act === "day") window.dispatchEvent(new KeyboardEvent("keydown", { key: "n" }));
+        if (act === "day" && window.__nextDay) window.__nextDay();
         if (act === "reset") { localStorage.removeItem("__ygmb_proto_db"); localStorage.removeItem("ygmb_proto_me"); localStorage.removeItem("ygmb_proto_pass"); location.reload(); }
         document.getElementById("tpMenu").classList.remove("show");
       });

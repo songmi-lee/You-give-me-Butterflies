@@ -75,6 +75,12 @@ td:first-child{color:var(--soft)}
 .step .g{color:var(--pink);font-size:14px}
 .step p{font-size:14px;color:var(--soft);margin:6px 0 0}
 /* 사진 자리 (직접 찍은 캡처로 바꿀 곳) */
+.vid{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:28px;align-items:start}
+.vid video{width:100%;aspect-ratio:9/16;border-radius:16px;border:1px solid var(--line);background:#000;display:block}
+.vidside a{word-break:break-all}
+#qr{width:156px;height:156px;padding:10px;background:#fff;border-radius:12px;margin:16px 0 8px}
+#qr img,#qr canvas{width:136px!important;height:136px!important;display:block}
+@media(max-width:700px){.vid{grid-template-columns:minmax(0,1fr)}.vid video{max-width:360px;margin:0 auto}}
 .stepimg{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;border-bottom:1px solid var(--line)}
 .ph{aspect-ratio:4/3;display:grid;place-items:center;text-align:center;padding:14px;background:repeating-linear-gradient(135deg,#1e3328 0 10px,#1a2d24 10px 20px);color:var(--soft);font-size:13px;border-bottom:1px solid var(--line)}
 .ph.wide{aspect-ratio:16/9;border:1px dashed var(--line);border-radius:16px}
@@ -263,9 +269,16 @@ footer .title{font-family:"Cormorant Garamond",serif;font-style:italic;font-size
 
 <section class="band" id="video"><div class="wrap">
   <h2>실사용 영상</h2>
-  <p class="lead">자기 전 침대에서 문득 반 친구가 떠올라 나비를 보내고, 다른 곳에 있는 친구가 그 나비를 받아 두 사람의 꽃밭에 같은 꽃이 피기까지.</p>
-  <div class="ph wide">영상 자리 · <code>video/demo.mp4</code><br>파일을 넣은 뒤 이 칸을 아래 주석의 video 태그로 바꾸면 재생됩니다</div>
-  <!-- <video src="video/demo.mp4" controls playsinline preload="metadata" poster="img/gate_day.png" style="width:100%;border-radius:16px"></video> -->
+  <p class="lead">책상 앞에서 문득 송미가 떠오른 지윤은, 바쁠까 봐 연락 대신 나비를 보낸다. 그날 밤 침대에서 폰을 보던 송미는 날아온 나비를 손으로 받고, 같은 꽃이 두 사람의 꽃밭에 핀다. 그리고 송미도 지윤에게 나비를 보낸다.</p>
+  <div class="vid">
+    <video src="video/demo.mp4" controls playsinline preload="metadata" poster="img/video_poster.jpg"></video>
+    <div class="vidside">
+      <p>2분 7초 · 소리 없음 · 휴대폰 세로 화면</p>
+      <p class="small">왼쪽 위 작은 화면은 그 순간의 실제 앱 화면 녹화다.</p>
+      <div id="qr" aria-label="영상 주소 QR 코드"></div>
+      <p class="small">영상 주소<br><a href="https://songmi-lee.github.io/You-give-me-Butterflies/docs/video/demo.mp4">songmi-lee.github.io/You-give-me-Butterflies/docs/video/demo.mp4</a></p>
+    </div>
+  </div>
 </div></section>
 
 <section class="band alt" id="tech"><div class="wrap two">
@@ -302,7 +315,7 @@ footer .title{font-family:"Cormorant Garamond",serif;font-style:italic;font-size
   <div class="title">You give me Butterflies</div>
   <p style="margin:6px 0 0">인터랙티브 디자인 기말 과제 · 이송미 · 2026</p>
   <p style="margin:4px 0 0"><a href="https://songmi-lee.github.io/You-give-me-Butterflies/">songmi-lee.github.io/You-give-me-Butterflies</a></p>
-  <p style="margin:14px 0 0">배경음악 · <a href="https://pixabay.com/music/happy-childrens-tunes-happy-orchestral-adventure-567837/">Happy Orchestral Adventure</a> by 51604229 (Pixabay Content License)<br>효과음 · <a href="https://freesound.org/s/880779/">Magical Transformation</a> by qvantor (Freesound)<br>글꼴 · Cormorant Garamond (SIL Open Font License), Gowun Dodum, Noto Sans KR</p>
+  <p style="margin:14px 0 0">배경음악 · Eternal Garden — Dan Henig (YouTube 오디오 보관함)<br>효과음 · <a href="https://freesound.org/s/880779/">Magical Transformation</a> by qvantor (Freesound)<br>글꼴 · Cormorant Garamond (SIL Open Font License), Gowun Dodum, Noto Sans KR</p>
 </div></footer>
 
 <script>
@@ -318,5 +331,7 @@ footer .title{font-family:"Cormorant Garamond",serif;font-style:italic;font-size
   addEventListener('scroll', mark, { passive: true }); addEventListener('resize', mark); mark();
 }
 </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>{ try { new QRCode(document.getElementById('qr'), { text: 'https://songmi-lee.github.io/You-give-me-Butterflies/docs/video/demo.mp4', width: 136, height: 136, colorDark: '#14231c', colorLight: '#ffffff' }); } catch (e) {} }</script>
 </body>
 </html>
