@@ -15,6 +15,9 @@
    LAYOUT 넓은 띠(band)를 위에서 아래로. 섹션 링크 한 줄, 그림은 띠 너비 가득, 표는 폰에서 세로로 쌓임 */
 :root{color-scheme:dark;--bg:#14231c;--bg2:#1b2e25;--line:#2f4a3d;--ink:#f3ecdc;--soft:#b8c9bf;--pink:#f2b5cf;--pinkd:#2a1220}
 *{box-sizing:border-box;min-width:0}
+/* PDF로 저장할 때도 화면 그대로: 배경색을 지우지 않고, 위 메뉴는 붙지 않게 */
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@media print{nav.toc{position:static}html{scroll-behavior:auto}}
 html{scroll-padding-top:72px;scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
@@ -190,7 +193,7 @@ footer .title{font-family:"Cormorant Garamond",serif;font-style:italic;font-size
     <div>
       <p>받지 않은 나비는 보낸 수만큼 전부 내 꽃밭 하늘을 날아다닌다. 나비를 누르면 그 사람이 보낸 나비를 받는다. 손을 펴서 내밀면(✋ 또는 🫴) 나비가 손바닥과 손가락 여기저기에 내려앉고, 한마디가 있으면 화면에 보인다.</p>
       <p>받는 순간 <b>두 사람의 꽃밭에 같은 꽃이 한 송이</b> 핀다. 보낸 사람의 꽃밭에서는 그 꽃이 무드등처럼 은은하게 빛나다가, 보낸 사람이 눌러 보면 멈춘다. 알림 대신 "내 나비가 닿았다"를 알려주는 방법이다.</p>
-      <p>보낸 사람이 10명보다 많으면 "나비 전체 받기"가 생긴다. 같은 사람의 나비끼리 먼저 모여 반짝이며 하나로 합쳐진 뒤, 한 사람당 한 마리씩 내려앉는다.</p>
+      <p>보낸 사람이 3명 이상이면 "나비 전체 받기"가 생긴다. 같은 사람의 나비끼리 먼저 모여 반짝이며 하나로 합쳐진 뒤, 한 사람당 한 마리씩 내려앉는다. 원래대로 한 사람씩 눌러 따로 받을 수도 있다.</p>
     </div>
     <div class="step"><img class="stepimg" src="img/receive.jpg" alt="내민 손의 손바닥과 손가락 끝에 내려앉은 노란 나비 세 마리" style="object-position:center center" loading="lazy"><div class="t"><b>받기</b><span class="g">손을 펴서 내밀고 1.2초</span><p>네 손가락 중 셋 이상이 펴지고, 손이 충분히 크게 보이고, 거의 가만히 있으면 받아진다.</p></div></div>
   </div>

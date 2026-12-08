@@ -27,7 +27,7 @@ const CFG = {
   LIFT_TIME: 450,       //   이 시간(ms) 안에 위로 올라가면 날려 보내기
   RECEIVE_HOLD: 1200,   // 받을 때 손바닥을 펴고 있어야 하는 시간
   HAND_CONF: 0.85,      // 손 인식 신뢰도가 이보다 낮으면 손이 없는 걸로 (얼굴 등을 손으로 착각하는 것 막기)
-  ALL_RECEIVE_PEOPLE: 10, // 보낸 사람이 이보다 많으면 "나비 전체 받기"
+  ALL_RECEIVE_PEOPLE: 3, // 보낸 사람이 이 수 이상이면 "나비 전체 받기"
   DAY_START_HOUR: 4     // 새벽 4시에 날짜가 바뀜
 };
 
@@ -637,7 +637,7 @@ function drawGarden(W, H) {
     const p = drawFlyer(q.seed, T, q.box, size * q.depth, designOf(q.e.from), q.e.b.sat, ctx, 1, slow, q.off, q.st);
     hitButterflies.push({ x: p.x, y: p.y, r: Math.max(size * q.depth * 1.3, 34), from: q.e.from });
   });
-  document.getElementById("allb").style.display = groups.length > CFG.ALL_RECEIVE_PEOPLE ? "block" : "none";
+  document.getElementById("allb").style.display = groups.length >= CFG.ALL_RECEIVE_PEOPLE ? "block" : "none";
 
   ctx.textAlign = "center"; ctx.font = "14px 'Noto Sans KR',sans-serif"; ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.shadowColor = "rgba(0,0,0,.35)"; ctx.shadowBlur = 6;
   if (all.length) ctx.fillText("나비를 누르면 그 사람이 보낸 나비를 받아요", W / 2, 100);
